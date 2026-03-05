@@ -22,13 +22,13 @@
 
                 <!-- Error / Success Alerts -->
                 <div id="error-alert"
-                     class="hidden bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-5 flex items-center gap-2 text-sm">
+                    class="hidden bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-5 flex items-center gap-2 text-sm">
                     <i class="fas fa-exclamation-circle"></i>
                     <span id="error-msg"></span>
                 </div>
 
                 <div id="success-alert"
-                     class="hidden bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl mb-5 flex items-center gap-2 text-sm">
+                    class="hidden bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl mb-5 flex items-center gap-2 text-sm">
                     <i class="fas fa-check-circle"></i>
                     <span id="success-msg"></span>
                 </div>
@@ -40,10 +40,10 @@
                     <div>
                         <label class="block text-sm font-semibold text-gray-700 mb-2">Email Address</label>
                         <div class="relative">
-                            <i class="fas fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                            <input type="email" id="email" required
-                                   placeholder="your@email.com"
-                                   class="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-400">
+                            <i
+                                class="fas fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                            <input type="email" id="email" required placeholder="your@email.com"
+                                class="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-400">
                         </div>
                     </div>
 
@@ -52,11 +52,10 @@
                         <label class="block text-sm font-semibold text-gray-700 mb-2">Password</label>
                         <div class="relative">
                             <i class="fas fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                            <input type="password" id="password" required
-                                   placeholder="Enter your password"
-                                   class="w-full pl-10 pr-10 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-400">
+                            <input type="password" id="password" required placeholder="Enter your password"
+                                class="w-full pl-10 pr-10 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-400">
                             <button type="button" onclick="togglePwd('password', 'eye-login')"
-                                    class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                                 <i id="eye-login" class="fas fa-eye text-sm"></i>
                             </button>
                         </div>
@@ -64,7 +63,7 @@
 
                     <!-- Submit -->
                     <button type="submit" id="login-btn"
-                            class="w-full py-3.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-bold text-sm hover:opacity-90 transition-opacity mt-2">
+                        class="w-full py-3.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-bold text-sm hover:opacity-90 transition-opacity mt-2">
                         <span id="btn-text">
                             <i class="fas fa-sign-in-alt mr-2"></i>Sign In
                         </span>
@@ -94,9 +93,16 @@
                     <p class="text-xs text-purple-700 font-medium mb-2">
                         Want to just browse?
                     </p>
-                    <a href="/gallery"
-                       class="text-purple-600 hover:text-purple-800 text-xs font-semibold underline">
+                    <a href="/gallery" class="text-purple-600 hover:text-purple-800 text-xs font-semibold underline">
                         View our design gallery →
+                    </a>
+                </div>
+
+                <!-- Admin Login Link -->
+                <div class="mt-3 text-center">
+                    <a href="/admin/login"
+                        class="text-gray-400 hover:text-purple-600 text-xs font-medium transition-colors">
+                        <i class="fas fa-user-shield mr-1"></i>Are you an admin? Login here
                     </a>
                 </div>
             </div>
@@ -115,71 +121,71 @@
 
 {% block scripts %}
 <script>
-// Redirect if already logged in
-if (getCustomerToken()) {
-    window.location.href = '/booking';
-}
+    // Redirect if already logged in
+    if (getCustomerToken()) {
+        window.location.href = '/booking';
+    }
 
-async function handleLogin(e) {
-    e.preventDefault();
+    async function handleLogin(e) {
+        e.preventDefault();
 
-    const email = document.getElementById('email').value.trim();
-    const password = document.getElementById('password').value.trim();
-    const btnText = document.getElementById('btn-text');
-    const btnLoading = document.getElementById('btn-loading');
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value.trim();
+        const btnText = document.getElementById('btn-text');
+        const btnLoading = document.getElementById('btn-loading');
 
-    btnText.classList.add('hidden');
-    btnLoading.classList.remove('hidden');
-    document.getElementById('error-alert').classList.add('hidden');
+        btnText.classList.add('hidden');
+        btnLoading.classList.remove('hidden');
+        document.getElementById('error-alert').classList.add('hidden');
 
-    try {
-        const response = await fetch('/api/auth/customer/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password })
-        });
-        const data = await response.json();
+        try {
+            const response = await fetch('/api/auth/customer/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+            const data = await response.json();
 
-        if (data.success) {
-            setCustomerToken(data.data.access_token);
-            localStorage.setItem('customer_data',
-                JSON.stringify(data.data.customer));
+            if (data.success) {
+                setCustomerToken(data.data.access_token);
+                localStorage.setItem('customer_data',
+                    JSON.stringify(data.data.customer));
 
-            document.getElementById('success-alert').classList.remove('hidden');
-            document.getElementById('success-msg').textContent =
-                'Login successful! Redirecting...';
+                document.getElementById('success-alert').classList.remove('hidden');
+                document.getElementById('success-msg').textContent =
+                    'Login successful! Redirecting...';
 
-            setTimeout(() => {
-                const redirect = new URLSearchParams(window.location.search).get('next');
-                window.location.href = redirect || '/booking';
-            }, 1000);
+                setTimeout(() => {
+                    const redirect = new URLSearchParams(window.location.search).get('next');
+                    window.location.href = redirect || '/booking';
+                }, 1000);
 
-        } else {
-            const errEl = document.getElementById('error-alert');
-            document.getElementById('error-msg').textContent =
-                data.message || 'Invalid email or password.';
-            errEl.classList.remove('hidden');
+            } else {
+                const errEl = document.getElementById('error-alert');
+                document.getElementById('error-msg').textContent =
+                    data.message || 'Invalid email or password.';
+                errEl.classList.remove('hidden');
+            }
+
+        } catch (err) {
+            document.getElementById('error-msg').textContent = 'Connection error. Please try again.';
+            document.getElementById('error-alert').classList.remove('hidden');
+        } finally {
+            btnText.classList.remove('hidden');
+            btnLoading.classList.add('hidden');
         }
-
-    } catch (err) {
-        document.getElementById('error-msg').textContent = 'Connection error. Please try again.';
-        document.getElementById('error-alert').classList.remove('hidden');
-    } finally {
-        btnText.classList.remove('hidden');
-        btnLoading.classList.add('hidden');
     }
-}
 
-function togglePwd(inputId, iconId) {
-    const input = document.getElementById(inputId);
-    const icon = document.getElementById(iconId);
-    if (input.type === 'password') {
-        input.type = 'text';
-        icon.className = 'fas fa-eye-slash text-sm';
-    } else {
-        input.type = 'password';
-        icon.className = 'fas fa-eye text-sm';
+    function togglePwd(inputId, iconId) {
+        const input = document.getElementById(inputId);
+        const icon = document.getElementById(iconId);
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.className = 'fas fa-eye-slash text-sm';
+        } else {
+            input.type = 'password';
+            icon.className = 'fas fa-eye text-sm';
+        }
     }
-}
 </script>
 {% endblock %}

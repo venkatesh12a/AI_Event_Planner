@@ -3,6 +3,7 @@ import requests
 import os
 import uuid
 import base64
+import json
 from io import BytesIO
 from app.utils.file_handler import save_uploaded_file, save_base64_image
 
@@ -81,35 +82,118 @@ THEMES = {
 
 class AIController:
 
-    # ── AI Decorate (Stability AI Image-to-Image) ─────
+    # ── AI Decorate (Gemini Vision + Stability AI Image-to-Image) ─────
     @staticmethod
     def decorate_image():
         try:
             event_type = (request.form.get('event_type') or 'Wedding').strip()
             image_file = request.files.get('image')
 
-            themes  = THEMES.get(event_type, THEMES['Wedding'])
-            api_key = current_app.config.get('STABILITY_API_KEY', '')
+            api_key          = current_app.config.get('STABILITY_API_KEY', '')
+            gemini_api_key   = current_app.config.get('GEMINI_API_KEY', '')
 
+            if not image_file or not image_file.filename:
+                return jsonify({'success': False, 'message': 'No image uploaded.'}), 400
+
+            image_file.seek(0)
+            img_bytes = image_file.read()
+            img_b64   = base64.b64encode(img_bytes).decode('utf-8')
+
+            # ── Step 1: Gemini Vision — Analyze image & generate 3 smart themes ──
+            themes = []
+
+            if gemini_api_key:
+                try:
+                    gemini_url = (
+                        f"{GEMINI_BASE_URL}/gemini-2.5-flash"
+                        f":generateContent?key={gemini_api_key}"
+                    )
+
+                    gemini_payload = {
+                        "contents": [
+                            {
+                                "parts": [
+                                    {
+                                        "inline_data": {
+                                            "mime_type": "image/jpeg",
+                                            "data": img_b64
+                                        }
+                                    },
+                                    {
+                                        "text": (
+                                            f"You are an expert event decoration designer. "
+                                            f"Analyze this venue image carefully — observe the space size, "
+                                            f"structure, lighting, indoor or outdoor setting, existing elements. "
+                                            f"The event type is: {event_type}. "
+                                            f"Based on what you actually see in this image, generate exactly 3 "
+                                            f"unique and creative decoration themes that would beautifully suit "
+                                            f"this specific venue for a {event_type}. "
+                                            f"Respond ONLY with a valid JSON array, no explanation, no markdown. "
+                                            f"Format: "
+                                            f"["
+                                            f"  {{"
+                                            f"    \"theme_name\": \"short catchy name\","
+                                            f"    \"description\": \"one line description\","
+                                            f"    \"colors\": [\"#hex1\", \"#hex2\", \"#hex3\"],"
+                                            f"    \"prompt\": \"detailed stable diffusion image-to-image prompt "
+                                            f"describing how to decorate this exact venue with flowers, lights, "
+                                            f"draping, and props for {event_type}, photorealistic, professional\""
+                                            f"  }}"
+                                            f"]"
+                                        )
+                                    }
+                                ]
+                            }
+                        ],
+                        "generationConfig": {
+                            "temperature": 0.8,
+                            "maxOutputTokens": 1000
+                        }
+                    }
+
+                    gemini_resp = requests.post(
+                        gemini_url,
+                        headers={'Content-Type': 'application/json'},
+                        json=gemini_payload,
+                        timeout=30
+                    )
+
+                    if gemini_resp.status_code == 200:
+                        gemini_data = gemini_resp.json()
+                        raw_text = (
+                            gemini_data
+                            .get('candidates', [{}])[0]
+                            .get('content', {})
+                            .get('parts', [{}])[0]
+                            .get('text', '')
+                            .strip()
+                        )
+                        # Strip markdown code fences if present
+                        clean = raw_text.replace('```json', '').replace('```', '').strip()
+                        themes = json.loads(clean)
+
+                except Exception as e:
+                    print(f"Gemini Vision error: {e}")
+
+            # ── Fallback to hardcoded themes if Gemini fails ──
+            if not themes:
+                themes = THEMES.get(event_type, THEMES['Wedding'])
+
+            # ── Step 2: Stability AI — image-to-image for each theme ──
             result_themes = []
 
-            if api_key and image_file and image_file.filename:
-                # Read the uploaded image once
-                image_file.seek(0)
-                img_bytes = image_file.read()
+            for theme in themes[:3]:
+                generated  = False
+                image_url  = None
 
-                for theme in themes[:3]:
-                    generated = False
-                    image_url = None
-
+                if api_key:
                     try:
-                        # ── Stability AI image-to-image ──
                         prompt_text = (
-                            f"Transform this venue/stage into a beautiful "
-                            f"{event_type} decoration with theme: "
-                            f"{theme['prompt']}. Keep the original venue "
-                            f"structure but add stunning decorations, flowers, "
-                            f"lighting, and draping. Professional and realistic."
+                            f"Transform this venue into a stunning {event_type} decoration. "
+                            f"Theme: {theme['prompt']}. "
+                            f"Keep the original venue structure intact. "
+                            f"Add beautiful decorations, flowers, lighting, draping. "
+                            f"Photorealistic, professional photography style."
                         )
 
                         response = requests.post(
@@ -122,40 +206,32 @@ class AIController:
                                 'image': ('venue.jpg', BytesIO(img_bytes), 'image/jpeg')
                             },
                             data={
-                                'prompt': prompt_text,
-                                'mode': 'image-to-image',
-                                'strength': 0.65,
+                                'prompt':        prompt_text,
+                                'mode':          'image-to-image',
+                                'strength':      0.65,
                                 'output_format': 'jpeg',
-                                'model': 'sd3.5-large-turbo'
+                                'model':         'sd3.5-large-turbo'
                             },
                             timeout=120
                         )
 
                         if response.status_code == 200:
-                            # Response is raw image bytes
-                            result_bytes = response.content
-                            img_b64 = base64.b64encode(result_bytes).decode('utf-8')
-                            saved_path = save_base64_image(img_b64, 'ai_results')
+                            result_b64 = base64.b64encode(response.content).decode('utf-8')
+                            saved_path = save_base64_image(result_b64, 'ai_results')
                             if saved_path:
                                 image_url = f'/static/{saved_path}'
                                 generated = True
                         else:
-                            print(f"Stability AI error {response.status_code}: "
-                                  f"{response.text[:200]}")
+                            print(f"Stability AI error {response.status_code}: {response.text[:200]}")
+
                     except Exception as e:
                         print(f"Stability AI request error: {e}")
 
-                    result_themes.append({
-                        **theme,
-                        'image_url': image_url,
-                        'status':    'generated' if generated else 'suggestion'
-                    })
-            else:
-                # No API key or no image — return theme suggestions only
-                result_themes = [
-                    {**t, 'image_url': None, 'status': 'suggestion'}
-                    for t in themes
-                ]
+                result_themes.append({
+                    **theme,
+                    'image_url': image_url,
+                    'status':    'generated' if generated else 'suggestion'
+                })
 
             return jsonify({
                 'success': True,
